@@ -45,14 +45,90 @@
     
     效果通常遍历图像中的所有像素，对每个像素进行过滤。 通过利用After Effects的迭代套件，您可以使After Effects将您的任务重新分配到尽可能多的处理器，并利用特定于硬件的加速。 After Effects还将自动管理进度报告和用户取消。 使用这些套件！ 确保传递给这些迭代器回调的像素处理函数是可重入的。
 ### 表 18: PF_ITERATE8SUITE1, PF_ITERATE16SUITE1, PF_ITERATEFLOATSUITE1
-| 函数 | 描述 |
+| 函数 | 作用 |
 | :--------:| :----: |
-| 函数 | 描述 |
-| 函数 | 描述 |
-| 函数 | 描述 |
-| 函数 | 描述 |
+| iterate |  迭代来自源图像的像素，更改它们并填充目标图像。 你可以指定矩形区域的像素迭代; 如果不这样做，After Effects将遍历每个重叠的像素。 您给出一个refcon，然后使用该refcon调用该函数，加上当前像素的x和y坐标，以及指向源图像和目标图像中该像素的指针。 如果你传递一个NULL源，它将遍历dst。 此功能与质量无关。 不要依赖以任何特定顺序遍历的像素。 图像可能是不同CPU的子集，因此在处理After Effects时请考虑所有参数（dst除外）是只读的。 此回调会自动包含进度和中止检查，因此不要在像素函数中这样做。  iterate ( PF_InData *in_data, A_long progress_base, A_long progress_final, PF_EffectWorld *src, const PF_Rect *area, void *refcon, PF_Err (*pix_fn)(void *refcon,A_long x,A_long y,PF_Pixel *in,PF_Pixel *out),PF_EffectWorld *dst); | 
+| iterate_origin |  让您指定从输入到输出的偏移量。 例如，如果您的输出缓冲区小于您的输入缓冲区，请将（in_- data> output_origin_x，in_data> output_origin_y）作为原点，并将NULL作为区域，并且此函数将为像素函数适当地偏移src像素指针。iterate_origin ( PF_InData *in_data, A_long progress_base, A_long progress_final, PF_EffectWorld *src, const PF_Rect *area, const PF_Point *origin, void *refcon, PF_Err (*pix_fn)( void *refcon, A_long x, A_long y, PF_Pixel *in, PF_Pixel *out), PF_EffectWorld *dst); |
+| iterate_lut |  仅PF_Iterate8Suite。 允许传递查找表（LUT）进行迭代; 您可以为每个颜色通道传递相同或不同的LUT。 如果没有LUT通过，则使用身份LUT。 iterate_lut( PF_InData *in_data, A_long prog_base, A_long prog_final, PF_EffectWorld *src, const PF_Rect *area,  A_u_char *a_lut0, A_u_char *r_lut0, A_u_char *g_lut0, A_u_char *b_lut0, PF_EffectWorld *dst); |
+| iterate_origin_non_clip_src | 允许跨越源图层和目标图层交叉点之外的像素进行迭代。 对于这些像素，您将传递一个值为{0,0,0,0}的PF_Pixel。 iterate_origin_non_clip_src( PF_InData *in_data, A_long progress_base, A_long progress_final, PF_EffectWorld *src, const PF_Rect *area, const PF_Point *origin, void *refcon, PF_Err (*pix_fn)( void *refcon, A_long x, A_long y, PF_Pixel *in, PF_Pixel *out), PF_EffectWorld *dst);|
+| iterate_generic | 仅PF_Iterate8Suite。 如果你想在每个可用的CPU上执行一次操作，就可以使用这个函数（通过PF_Iterations_ONCE_PER_PROCESSOR进行迭代L）。 仅从线索索引0调用中止和进度函数。注意：您可以迭代多个像素。 在内部，我们将它用于基于行的图像处理，以及用于每次实体更新复杂序列数据。iterate_generic( A_long iterationsL, void *refconPV, PF_Err (*fn_func)( void *refconPV, A_long thread_idxL, A_long i, A_long itrtL); |
 
- 
- 
- 
- 
+## 图形效用套件
+
+    After Effects通过以下函数套件公开其内部变换和图形效用程序。
+### 变换界
+
+    这些函数以有趣的方式结合了PF_EffectWorlds。当你使用这些，你使用与After Effects在内部用的相同的代码。
+### 表 19: PF_WORLDTRANSFORMSUITE1
+ | 函数 | 作用 |
+| :--------:| :----: |
+ | composite_rect |  使用After Effects的传输模式之一将一个PF_EffectWorld中的矩形合成为另一个矩形。 PF_Err composite_rect ( PF_ProgPtr effect_ref, PF_Rect *src_rect, A_long src_opacity, PF_EffectWorld *src_world, A_long dst_x, A_long dst_y, PF_Field field_rdr, PF_XferMode xfer_mode, PF_EffectWorld *dst);   field_rdr可以是上限，下限或两者。 xfer_mode是以下之一：PF_Xfer_COPY，PF_Xfer_BEHIND，PF_Xfer_IN_FRONT。 |
+ | blend |  混合两个图像，阿尔法加权。 不处理不同大小的数据源，但目标可能是PF_EffectWorld。 PF_Err blend ( PF_ProgPtr effect_ref, const PF_EffectWorld *src1, const PF_EffectWorld *src2, PF_Fixed ratio, PF_EffectWorld *dst); |
+ | convolve |  分别在a，r，g和b通道的每一个通道上卷积任意大小的内核图像。 您可以指定一个矩形进行卷积（例如，extent_hint），或者传递0来卷积整个图像。 如果源是目标，则不要使用。 描述使用内核标志的卷积。 PF_Err convolve( PF_EffectWorld *src, const PF_Rect *area, PF_KernelFlags flags, A_long kernel_size, void *a_kernel, void *r_kernel,void *g_kernel, void *b_kernel, PF_EffectWorld *dst); |
+ | copy  |将一个PF_EffectWorld的区域复制到另一个区域，保留Alpha（与Mac OS CopyBits不同）。PF_Err copy ( PF_EffectWorld *src, PF_EffectWorld *dst, PF_Rect *src_r, PF_Rect *dst_r);|
+ | copy_hq | 以上的高保真度版本（使用相同的参数）。 |
+ | transfer_rect | 使用传输模式混合，并带有可选的遮罩模板。 PF_Err transfer_rect ( PF_ProgPtr effect_ref, PF_Quality quality, PF_ModeFlags m_flags, PF_Field field, const PF_Rect *src_rec, const PF_EffectWorld *src_world, const PF_CompositeMode *comp_mode, const PF_MaskWorld *mask_world0, A_long dest_x, A_long dest_y, PF_EffectWorld *dst_world); |
+ | transform_world |  给定一个PF_EffectWorld和一个矩阵（或矩阵数组），使用After Effects传输模式和可选遮罩模板进行变换和混合。 矩阵指针指向用于运动模糊的矩阵数组。 什么时候变换不是变换？ Z尺度变换不是变换，除非变换图层是其他图层的父图元，它们并不都位于z = 0平面中。 PF_Err transform_world ( PF_InData *in_data, PF_Quality quality, PF_ModeFlags m_flags, PF_Field field, const PF_EffectWorld *src_world, const PF_CompositeMode *comp_mode, const PF_MaskWorld *mask_world0, const PF_FloatMatrix *matrices, A_long num_matrices, Boolean src2dst_matrix, const PF_Rect *dest_rect, PF_EffectWorld *dst_world);|
+### 内核标志
+
+    诸如卷积或高斯内核之类的函数与内核或过滤器权重值的矩阵一起工作。 这些矩阵可以是任何格式。 内核标志描述了如何创建和使用矩阵。 或将您需要的任何标志放在一起 与给定例程相关的标志与常规原型一起记录。左列中的第一个条目始终是默认值，其值为0。
+### 表 20: 内核标志
+| 内核标志 | 表明 |
+| :--------:| :----: |
+| PF_KernelFlag_2D，PF_KernelFlag_1D| 指定一维或二维内核。 |
+| PF_KernelFlag_UNNORMALIZED，PF_KernelFlag_NORMALIZED | 归一化均衡内核;内核表面下的体积与像素覆盖区域下的体积相同。|
+| PF_KernelFlag_CLAMP，PF_KernelFlag_NO_CLAMP | CLAMP将值限制为其数据类型的有效范围。 |
+| PF_KernelFlag_USE_LONG，PF_KernelFlag_USE_CHAR，PF_KernelFlag_USE_FIXED，PF_KernelFlag_USE_UNDEFINED | USE_LONG将内核定义为长度为0到255的数组。USE_CHAR将内核定义为从0到255的无符号字符数组。USE_FIXED将内核定义为从0到1的固定数组。USE_LONG是唯一实现的标志。 |
+| PF_KernelFlag_HORIZONTAL，PF_KernelFlag_VERTICAL | 指定卷积的方向。 |
+| PF_KernelFlag_TRANSPARENT_BORDERS，PF_KernelFlag_REPLICATE_BORDERS | 使用REPLICATE_BORDERS在边缘取样时复制边界像素，使用TRANSPARENT_BORDERS将像素从边缘视为零（黑色）。 REPLICATE_BORDERS未实现，将被忽略。 |
+| PF_KernelFlag_STRAIGHT_CONVOLVE，PF_KernelFlag_ALPHA_WEIGHT_CONVOLVE | 使用STRAIGHT_CONVOLVE指示直卷积，使用ALPHA_WEIGHT_CONVOLVE将卷积代码指示为像素对所得卷积输出的贡献的阿尔法加权。 ALPHA_WEIGHT_CONVOLVE未实现，将被忽略。 |
+### 填充!
+
+FillMatteSuite可用于填充PF_EffectWorld，可以使用特定的颜色或预乘alpha值。
+### 表 21: PF_FILLMATTESUITE2
+| 函数 | 作用 |
+| :--------:| :----: |
+| fill |  用颜色填充矩形（或者，如果颜色指针为空，则填充黑色和alpha零）。 如果矩形为空，则会填充整个图像。 PF_Err fill ( PF_ProgPtr effect_ref, const PF_Pixel *color, const PF_Rect *dst_rect, PF_EffectWorld *world); |
+|  fill16 | 与fill相同，但需要指向PF_Pixel16颜色的指针。 |
+| fill_float |将指针指向PF_PixelFloat颜色。 |
+| premultiply | 转换为（从）与黑色预乘的r，g和b颜色值以表示alpha通道。 质量无关。 forward用作布尔值; true意味着将非预乘转换为预乘，false意味着非预乘。 PF_Err premultiply ( A_long forward, PF_EffectWorld *dst);|
+| premultiply_color |  转换为具有任何颜色预乘的r，g和b颜色值以表示alpha通道（从中）。 PF_Err premultiply_color ( PF_ProgPtr effect_ref, PF_EffectWorld *src, PF_Pixel *color, A_long forward, PF_EffectWorld *dst); |
+|  premultiply_color16 | 与上面相同，但需要一个指向PF_Pixel16颜色的指针。|
+| premultiply_color_float | 将指针指向PF_PixelFloat颜色。|
+### 采样图像
+
+    注意：被采样图像边界以外的区域被视为零阿尔法。 为方便起见，PF_Sampling8Suite1，PF_Sampling16Suite1和PF_SamplingFloatSuite1中的功能全部列在此表中。
+### 表22: PF_SAMPLINGSUITE 函数 (多套件)
+| 函数 | 作用 |
+| :--------:| :----: |
+| nn_sample | 执行最近邻采样。 PF_Err nn_sample ( PF_ProgPtr effect_ref, PF_Fixed x, PF_Fixed y, const PF_SampPB *params, PF_Pixel *dst_pixel ); |
+| nn_sample16 | 与上面相同，但需要一个指向PF_Pixel16 dst_pixel的指针。|
+| nn_sample_float |  将指针指向PF_PixelFloat dst_pixel。 |
+| subpixel_sample | 以高质量查询源图像中非整数点处颜色的适当阿尔法加权插值。 最近邻采样用于低质量。 由于采样例程（如果使用的话）通常会被多次调用，所以将函数指针复制到回调结构并将其复制到寄存器或堆栈中以加快内部循环很方便。 查看示例代码。 注意：采样假定0,0是左上角像素的中心。 PF_Err subpixel_sample ( PF_ProgPtr effect_ref, PF_Fixed x, PF_Fixed y, const PF_SampPB *params, PF_Pixel *dst_pixel); |
+| subpixel_sample16 |与上面相同，但需要一个指向PF_Pixel16* dst_pixel的指针。  |
+| subpixel_sample_float | 将指针指向PF_PixelFloat* dst_pixel。|
+| area_sample |  使用它可以高质量地计算源图像中颜色的轴对齐非整数矩形的相应Alpha加权平均值。 最近邻采样用于低质量。 由于溢出问题，这只能平均最大256×256像素区域（即x和y半径<128像素）。 注：x和y中的采样半径必须至少为1。 PF_Err area_sample ( PF_ProgPtr effect_ref, PF_Fixed x, PF_Fixed y, const PF_SampPB *params, PF_Pixel *dst_pixel);  注意：为了采样目的，图层边界外的区域被认为与零alpha相同。 |
+| area_sample16 | 同上，但需要PF_Pixel16 * dst_pixel。|
+### 表 23: PF_BATCHSAMPLINGSUITE1
+| 函数 | 作用 |
+| :--------:| :----: | 
+| begin_sampling |  您的效果将执行一些批次抽样; After Effects将执行安装任务以优化您的采样。 PF_Err (*begin_sampling)( PF_ProgPtr effect_ref, PF_Quality qual, PF_ModeFlags mf, PF_SampPB *params); |
+| end_sampling |  告诉After Effects您完成采样。 PF_Err (*end_sampling)( PF_ProgPtr effect_ref, PF_Quality qual, PF_ModeFlags mf, PF_SampPB *params); |
+| get_batch_func |  获取After Effects的批量采样功能（高度优化）的指针。PF_Err (*get_batch_func)( PF_ProgPtr effect_ref, PF_Quality quality, PF_ModeFlags mode_flags, const PF_SampPB *params, PF_BatchSampleFunc *batch); |
+| get_batch_func16 |  获得After Effects'16-bpc批量采样功能（也高度优化）的指针。 PF_Err (*get_batch_func16)( PF_ProgPtr effect_ref, PF_Quality quality, PF_ModeFlags mode_flags, const PF_SampPB *params, PF_BatchSample16Func *batch);|
+### 为我做数学
+
+    除了各种图形工具外，我们还提供了一组ANSI标准例程，以便插件不需要包含其他库以使用标准功能。 我们给函数指针提供了大量的数学函数（trig函数，平方根，日志等）。使用我们的套件函数提供了一些（应用程序级别）错误处理，并防止包含多个“标准”库的不同版本的问题。 所有函数都返回一个double。 所有角度均以弧度表示，如有必要，使用PF_RAD_PER_DEGREE（来自AE_EffectCB.h的常量）将度数转换为弧度。
+### 表 24: PF_ANSICALLBACKSSUITE1
+| 函数 | 作用 |
+| :--------:| :----: |  
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
+| 函数 | 作用 |
