@@ -122,13 +122,38 @@ FillMatteSuite可用于填充PF_EffectWorld，可以使用特定的颜色或预�
 ### 表 24: PF_ANSICALLBACKSSUITE1
 | 函数 | 作用 |
 | :--------:| :----: |  
+| acos | 返回x的反余弦。 替换PF_ACOS。 |
+| asin | 返回x的反正弦。 替换PF_ASIN。  |
+| atan | 返回x的反正切值。 替换PF_ATAN。 |
+| atan2 | 返回atan（y / x）。 替换PF_ATAN2。 |
+| ceil |  返回x上的下一个整数。 替换PF_CEIL。 |
+| cos |  返回x的余弦。 替换PF_COS。|
+| exp | 返回e的x指数幂。 替换PF_EXP。 |
+| fabs |返回x的绝对值。 替换PF_FABS。 |
+| floor | 返回x下面最接近的整数。 替换PF_FLOOR。 |
+| fmod | 返回x模y的值。 替换PF_FMOD。|
+| hypot |返回x和y的斜边，即sqrt（x * x + y * y）。 替换PF_HYPOT。 |
+| log | 返回x的自然对数（ln）。 替换PF_LOG。 |
+| log10 | 返回x的对数（底为10）。 替换PF_LOG10。 |
+| pow |  返回x的y次幂。 替换PF_POW。|
+| sin |  返回x的正弦值。 取代PF_SIN。|
+| sqrt | 返回x的平方根。 取代PF_SQRT。|
+| tan  | 返回x的正切值。 替换PF_TAN。 |
+| sprintf | 模拟C sprintf函数。 替换PF_SPRINTF。 (虽然不是严格的数学函数，这些模拟ANSI功能)|
+| strcpy | 模拟C strcpy函数。 替换PF_STRCPY。(虽然不是严格的数学函数，这些模拟ANSI功能)|
+## 交互回调函数
+
+    虽然PF_InData中提供了非宏函数指针，但使用提供的宏来访问它们。 了解我们对于不推荐使用宏的态度有多严格？ 让我们让这是我们的小秘密。
+### 表 25: 交互回调
 | 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
-| 函数 | 作用 |
+| :--------:| :----: |
+| PF_ADD_PARAM |  在PF_Cmd_PARAM_SETUP期间，使用对此函数的多次调用，将插件的参数枚举为After Effects。 注意：未能完全清除PF_ADD_PARAM（）之前的PF_ParamDef会导致很多问题。 在添加参数之前始终使用AEFX_CLR_STRUCT。 PF_Err PF_ADD_PARAM ( PF_InData *in_data, PF_ParamIndex index, PF_ParamDefPtr def);  我们在Utils / Param_Utils.h中为特定的参数类型提供了便利的宏： PF_ADD_COLOR, PF_ADD_ARBITRARY, PF_ADD_SLIDER, PF_ADD_FIXED, PF_ADD_FLOAT_SLIDERX, PF_ADD_CHECKBOXX, PF_ADD_BUTTON, PF_ADD_ANGLE, PF_ADD_NULL, PF_ADD_LAYER, PF_ADD_255_SLIDER, PF_ADD_PERCENT, PF_ADD_POINT, PF_ADD_POINT_3D, PF_ADD_TOPICX, PF_END_TOPIC, PF_ADD_POPUPX, PF_ADD_FLOAT_SLIDERX_DISABLED |
+|  PF_ABORT | 如果用户已取消，则返回非零值; 将该值返回到After Effects。 在循环中将渲染例程封装在“当中止没有被要求”中。 PF_Err PF_ABORT (PF_InData *in_data); |
+| PF_PROGRESS |  在处理过程中显示进度条; 当前和总数描述完成的百分比。 如果您应暂停或中止当前处理，则返回非零值; 将该值返回到After Effects。 每条扫描线调用一次，除非您的效果非常缓慢。 如果总数为0，则改用PF_ABORT（向用户提供不同的选择）。 PF_Err PF_PROGRESS ( PF_InData *in_data, A_long current, A_long total ); |
+| PF_CHECKOUT_PARAM | 在指定的时间获取参数值或源视频图层。 After Effects根据参数的检出状态进行缓存决定。 分配一个新的PF_ParamDef来保存结果; 传递给插件的是只读的。 如果检出设置为<无>的图层参数，则返回的图层将填充零。 校验图层不包含面具。 在UI事件处理期间不要检出图层参数。PF_Err PF_CHECKOUT_PARAM ( PF_InData *in_data, PF_ParamIndex index, A_long what_time, A_long step, A_long time_scale, PF_ParamDef *param); 如果检出源图层，则会返回一个非隔行扫描帧。 如果您询问引用上方字段的时间，您将收到带有用于生成额外扫描线的过滤器的上方字段。 例如，假设第0行和第2行是上部字段，第1行是较低字段，如果检出上部字段，第0行和第2行将直接从源素材返回，第1行将通过平均值计算 第0行和第2行。如果要重新组合具有两个字段的全分辨率源帧，可以两次调用PF_CHECKOUT_PARAM以获取两个字段，然后重新插入镜头。检查一个不是帧对齐的图层时会发生什么？ 所有物品都具有基本无限的时间分辨率，因此当需要任何时间值时，AE会在当时渲染物品。 对于构图而言，其涉及将所有关键帧值插值到子帧时间。 对于素材，AE会返回与所问时间相对应的完整图像，这是最接近左侧的帧。 如果用户在该图层上进行了帧混合，则会生成插值帧。 |
+| PF_CHECKIN_PARAM | 用PF_CHECKIN_PARAM平衡每个PF_CHECKOUT_PARAM。 不这样做会导致令人沮丧的性能并泄漏内存。 一旦签入，PF_ParamDef中的字段将不再有效。 PF_Err PF_CHECKIN_PARAM ( PF_InData *in_data, PF_ParamDef *param );|
+| PF_REGISTER_UI |  注册一个自定义用户界面元素。 查看活动。 PF_Err PF_REGISTER_UI ( PF_InData *in_data, PF_CustomUIInfo *cust_info ); |
+| PF_CHECKOUT_LAYER_AUDIO |  给定索引，start_time，duration，time_scale，rate，bytes_per_sample，num_channels和fmt_signed，After Effects将返回相应的PF_LayerAudio。 After Effects将执行任何必要的重采样。PF_Err PF_CHECKOUT_LAYER_AUDIO ( PF_InData *in_data, PF_ParamIndex index, A_long start_time, A_long duration, A_u_long time_scale, PF_UFixed rate, A_long bytes_per_sample, A_long num_channels, A_long fmt_signed, PF_LayerAudio *audio); |
+| PF_CHECKIN_LAYER_AUDIO |  将所有对PF_CHECKOUT_LAYER_AUDIO的调用与PF_CHECKIN_LAYER_AUDIO的匹配调用进行平衡，无论错误情况如何。 PF_Err PF_CHECKIN_LAYER_AUDIO ( PF_InData *in_data, PF_LayerAudio audio ); |
+| PF_GET_AUDIO_DATA |  返回有关PF_LayerAudio的信息。 音频后的所有参数都是可选的; 将您不感兴趣的任何值传递给0。 rate0是无符号的，并且fmt_signed0对于有符号应该是非零，对于无符号是零。 此回调用于读取音频信息的视觉效果。 要改变音频，请编写一个音频过滤器。 PF_Err PF_GET_AUDIO_DATA ( PF_InData *in_data, PF_LayerAudio audio, PF_SndSamplePtr *data0, A_long *num_samples0, PF_UFixed *rate0, A_long *bytes_per_sample0, A_long *num_channels0, A_long *fmt_signed0);|
+
